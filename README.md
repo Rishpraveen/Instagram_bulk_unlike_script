@@ -14,42 +14,23 @@ An advanced browser-based JavaScript automation script that enables bulk unlikin
 - **Infinite Scroll Support** - Automatically loads more content as needed
 - **Progress Tracking** - Real-time console logging with timestamps and statistics
 
-### 🛡️ Anti-Detection Systems
-- **Randomized Timing** - Variable delays between all actions (100-3500ms ranges)
-- **Multiple Selection Patterns** - Normal, reverse, and random order selection
-- **Human Behavior Simulation**:
-  - Mouse jitter and movement
-  - Natural scroll patterns with steps
-  - Reading pauses (3-8 seconds)
-  - Hover events before clicks (40% probability)
-  - Distraction simulations
+### 🛡️ Account Safety (what actually matters)
+No browser script is undetectable: synthetic clicks are flagged `isTrusted=false`, and Instagram measures your unlike **rate** on its servers. The script therefore focuses on staying under rate limits and backing off fast:
 
-### 🔒 Safety Features
-- **Session Limits**:
-  - Maximum 1-hour continuous operation
-  - Daily limit of 4000 unlikes
-  - Automatic stop on limit reach
-- **Block Detection**:
-  - Monitors for Instagram rate limiting
-  - Auto-pauses 5-10 minutes on detection
-  - Stops after multiple block detections
-- **Error Handling**:
-  - Graceful failure recovery
-  - Comprehensive error logging
-  - Retry mechanisms with backoff
+- **Persistent limits** (stored in `localStorage`, so reloading or re-pasting does not reset them):
+  - 300 unlikes per rolling hour
+  - 1000 unlikes per day
+  - 45 minutes max per run, then a 60-minute cooldown before the next run
+- **Accurate counting** – only batches whose confirmation succeeded are counted
+- **Block detection** – checks dialogs/toasts (not post captions) after *every* batch for messages like "Try again later" or "Action blocked", and for checkpoint/login redirects
+- **Exponential back-off** – pauses 15 min, then 30 min; after 2 block signals the run stops and the script refuses to run for 24 hours
+- **Graceful errors** – retries with a growing pause; stops after 4 errors in a row (usually means Instagram changed its layout)
 
-### 🎲 Randomization Features
-- **Variable Batch Sizes**:
-  - Standard: 45-75 items (75% of batches)
-  - Small: 20-40 items (25% of batches)
-- **Break System**:
-  - Short breaks: 15-45 seconds (18% probability)
-  - Long breaks: 1.5-4 minutes (6% probability)
-  - Extended pauses after 15+ consecutive batches
-- **Interaction Variance**:
-  - 80-100% scroll distance randomization
-  - 100-350ms checkbox click delays
-  - 1500-3000ms action delays
+### 🎲 Human-like Pacing
+- Log-normal (right-skewed) delays instead of uniform random ranges
+- Small batches: 15–35 items, sometimes 5–14
+- Full pointer/mouse event sequence (hover → press → release → click) at a random point inside the element
+- Short (20–60 s) and long (2–6 min) breaks, occasional browsing pauses
 
 ## 🚀 Installation & Usage
 
@@ -77,120 +58,41 @@ after logging in
    - This is a security feature to prevent account hijacking
 
 4. **Copy and Paste Script**
-   - Copy the entire contents of `instagram-unlike.js`
+   - Copy the entire contents of the `script` file
    - Paste into the console
    - Press `Enter` to execute
 
 5. **Monitor Execution**
    - Watch console logs for progress
    - Script shows batch count, items unliked, and break notifications
-   - Can be stopped anytime with `Ctrl + C` or by closing the console
+   - Stop anytime by typing `stopUnlike()` in the console (or reload the page)
+   - Type `unlikeStats()` to see today's and the last hour's usage
 
 ### Expected Output
 
 ```
-═══════════════════════════════════════════════════════════════════
-🚀 INSTAGRAM BULK UNLIKE SCRIPT
-═══════════════════════════════════════════════════════════════════
-⚠️  WARNING: This violates Instagram Terms of Service
-⚠️  Use at your own risk - account may be flagged or banned
-═══════════════════════════════════════════════════════════════════
-
-⚙️  Configuration:
-   • Batch size: 45-75 items
-   • Small batch chance: 25%
-   • Short break chance: 18%
-   • Long break chance: 6%
-   • Max session: 60 minutes
-   • Max daily unlikes: 4000
-   • Reading simulation: 20%
-
-═══════════════════════════════════════════════════════════════════
-⏰ Starting at: 6:30:45 PM
-═══════════════════════════════════════════════════════════════════
-
-[6:30:47 PM] ℹ️ Selecting 67 items...
-[6:31:02 PM] 📊 Batch 1: Selected 67 items | Total: 67
-[6:31:05 PM] ✅ Successfully unliked 67 items
-[6:31:18 PM] ☕ Taking short break for 23.4s...
+[6:30:45 PM] ℹ️ Starting. Limits: 300/hour, 1000/day, 45 min/session. Type stopUnlike() to stop.
+[6:30:48 PM] ℹ️ Selecting 27 item(s)...
+[6:31:20 PM] 📊 Batch 1: unliked 27 | session 27 | today 27/1000 | hour 27/300
+[6:31:34 PM] ℹ️ Short break: 41s
 ```
 
 ## ⚙️ Configuration
 
-### Adjusting Parameters
-
-Edit the `CONFIG` object at the top of the script to customize behavior:
+Edit the `CONFIG` object at the top of the script. The defaults are deliberately conservative. Raising `limits.perHour` / `limits.perDay` is the single biggest way to increase the risk of an action block.
 
 ```javascript
-const CONFIG = {
-    batch: {
-        min: 45,                    // Minimum items per batch
-        max: 75,                    // Maximum items per batch
-        smallBatch: {
-            probability: 0.25,      // 25% chance of smaller batch
-            min: 20,
-            max: 40
-        }
-    },
-    safety: {
-        maxSessionDuration: 3600000,    // 1 hour (milliseconds)
-        maxDailyUnlikes: 4000,          // Total unlikes before stop
-    },
-    breaks: {
-        short: {
-            probability: 0.18,      // 18% chance after each batch
-            min: 15000,             // 15 seconds
-            max: 45000              // 45 seconds
-        },
-        long: {
-            probability: 0.06,      // 6% chance
-            min: 90000,             // 1.5 minutes
-            max: 240000             // 4 minutes
-        }
-    }
-};
+limits: {
+    perHour: 300,
+    perDay: 1000,
+    maxSessionMinutes: 45,
+    sessionCooldownMinutes: 60
+}
 ```
 
-### Recommended Settings for Different Use Cases
+If you have thousands of likes, spread the work over several days instead of raising the limits.
 
-**Conservative (Safest)**
-```javascript
-maxDailyUnlikes: 2000
-maxSessionDuration: 1800000  // 30 minutes
-batch.max: 50
-```
-
-**Moderate (Balanced)**
-```javascript
-maxDailyUnlikes: 4000
-maxSessionDuration: 3600000  // 1 hour
-batch.max: 75
-```
-
-**Aggressive (Higher Risk)**
-```javascript
-maxDailyUnlikes: 6000
-maxSessionDuration: 5400000  // 1.5 hours
-batch.max: 100
-```
-
-## 📊 Session Summary
-
-After completion, the script displays a detailed summary:
-
-```
-═══════════════════════════════════════════════════════════════════
-📊 SESSION SUMMARY
-═══════════════════════════════════════════════════════════════════
-⏰ Start time: 6:30:45 PM
-⏰ End time: 7:15:22 PM
-⌛ Duration: 44.6 minutes
-✅ Total unliked: 3847
-📈 Average rate: 86.3 unlikes/minute
-⚠️  Block detections: 0
-❌ Errors: 0
-═══════════════════════════════════════════════════════════════════
-```
+To reset the stored counters (not recommended), run `localStorage.removeItem("igBulkUnlike:v2")`.
 
 ## 🛠️ Technical Details
 
@@ -217,32 +119,12 @@ After completion, the script displays a detailed summary:
 
 | Function | Purpose |
 |----------|---------|
-| `removeLikes()` | Main execution loop |
-| `selectCheckboxes()` | Handles item selection with patterns |
-| `unlikeSelectedItems()` | Clicks unlike and confirmation |
-| `checkForBlockDetection()` | Monitors for Instagram blocks |
-| `takeBreak()` | Implements randomized pause system |
-| `simulateReading()` | Adds human reading pauses |
-| `clickElement()` | Natural click with hover/jitter |
-| `naturalScroll()` | Human-like scroll behavior |
-
-### Behavioral Patterns
-
-**Selection Patterns:**
-- 75%: Sequential (top to bottom)
-- 15%: Reverse (bottom to top)
-- 10%: Random order
-
-**Scroll Behavior:**
-- 30%: Multi-step scrolling (2-4 steps)
-- 70%: Single smooth scroll
-- 80-100%: Random scroll distance variance
-
-**Click Behavior:**
-- 40%: Hover before click
-- 60%: Direct click
-- Variable delays: 250-800ms before click
-- 40%: Mouse movement after click
+| `run()` | Main loop: limits, back-off, error handling |
+| `runBatch()` | Select → tick checkboxes → Unlike → confirm |
+| `detectBlock()` | Looks for block messages in dialogs/toasts |
+| `usage()` / `recordUnlikes()` | Persistent hourly/daily counters |
+| `clickElement()` | Pointer/mouse event sequence + click |
+| `humanMs()` | Log-normal delay generator |
 
 ## ⚠️ Risks & Limitations
 
@@ -256,8 +138,7 @@ After completion, the script displays a detailed summary:
 
 ### Known Limitations
 
-- **Single Session Only** - Script doesn't persist across page reloads
-- **No Resume Capability** - Cannot resume from where it stopped
+- **Not undetectable** - Low volume reduces risk but cannot remove it
 - **Browser Tab Must Stay Open** - Closing tab stops execution
 - **No Multi-Account Support** - Works on one account at a time
 - **Desktop Only** - Not designed for mobile browsers
