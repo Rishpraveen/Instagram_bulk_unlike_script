@@ -73,6 +73,7 @@ You can change these values under `CONFIG` at the top of the script. Raising the
 | Nothing happens when you paste | Type `allow pasting` by hand first (step 3) |
 | Red `WebSocket connection failed` errors | These come from Instagram, not the script, and can be ignored if the page loads. Click 🚫 to clear the console |
 | `'Select' button not found` | Check that you are on the Likes page and Instagram is in English |
+| The Likes page keeps loading or crashes partway | Your count is saved. Wait at least an hour, reload, check that your likes load, then paste the script again. If it happens again, leave it until the next day |
 | `Cooldown active` or `Limit reached` | Wait, then run it again |
 | `Too many consecutive errors` | Reload and try again. If it keeps happening, Instagram may have changed its page |
 | "Try again later" from Instagram | Stop and wait at least 24 hours |
