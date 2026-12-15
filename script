@@ -28,6 +28,7 @@ const CONFIG = {
         maxSessionMinutes: 45,          // One run never exceeds this
         sessionCooldownMinutes: 60      // Required gap between runs
     },
+    pageLoadTimeoutSeconds: 120,        // How long to wait for a stalled Likes page
     delays: {                           // Median values; actual delays are log-normal
         betweenCheckbox: 450,
         beforeClick: 350,
@@ -255,6 +256,50 @@ const detectBlock = () => {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
+// Stalled page detection — the Likes page can hang or fail after some batches
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Count refused requests, so a stall can be explained instead of guessed at.
+// responseStatus is missing in some browsers; the count then stays at 0.
+let refusedRequests = 0;
+let requestObserver = null;
+try {
+    requestObserver = new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) if (e.responseStatus === 429) refusedRequests++;
+    });
+    requestObserver.observe({ type: "resource" });
+} catch { /* not supported */ }
+
+const isLikesEmpty = () => /you haven.t liked anything/i.test(document.body.innerText);
+
+// Resolves to "ready", "empty", "stopped" or "stalled"
+const waitForLikesPage = async () => {
+    const check = () => {
+        if (getCheckboxes().length > 0 || findSelectButton()) return "ready";
+        return isLikesEmpty() ? "empty" : null;
+    };
+    const quick = await waitFor(check, 15000, 600);
+    if (quick) return quick;
+    if (!stopRequested) log(`The Likes page is still loading. Waiting up to ${CONFIG.pageLoadTimeoutSeconds}s...`, "warning");
+    const slow = await waitFor(check, CONFIG.pageLoadTimeoutSeconds * 1000, 1500);
+    return slow || (stopRequested ? "stopped" : "stalled");
+};
+
+const explainStall = () => {
+    if (SESSION.unliked === 0) {
+        log("The Likes page did not load. Check that you are on Your activity → Likes and Instagram is in English, then reload and try again.", "error");
+        return;
+    }
+    const block = detectBlock();
+    if (refusedRequests > 0 || block) {
+        log(`Instagram is limiting your account (${block ? `"${block}"` : `${refusedRequests} request(s) refused`}). Your count is saved. Wait at least 24 hours before running this again.`, "error");
+        return;
+    }
+    log("The Likes page stopped loading, so the script cannot continue on it.", "error");
+    log(`Your count is saved. To continue: wait at least ${CONFIG.limits.sessionCooldownMinutes} minutes, reload the page, check that your likes load, then paste the script again.`, "warning");
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Human-ish behaviour between batches
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -388,6 +433,18 @@ const run = async () => {
                 break;
             }
 
+            const page = await waitForLikesPage();
+            if (page === "stopped") break;
+            if (page === "empty") {
+                log("No more liked posts found — done!", "success");
+                break;
+            }
+            if (page === "stalled") {
+                SESSION.errors.push({ t: Date.now(), msg: "Likes page stopped loading" });
+                explainStall();
+                break;
+            }
+
             try {
                 const n = await runBatch(remaining);
                 if (n === -1) break;
@@ -438,6 +495,7 @@ const run = async () => {
         const s = loadStore();
         if (SESSION.unliked > 0) s.lastSessionEnd = Date.now();
         saveStore(s);
+        if (requestObserver) requestObserver.disconnect();
         summary();
     }
 };
